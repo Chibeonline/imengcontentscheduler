@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Content Schedule Visualization</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+  <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.net.min.js"></script>
+  <!-- SheetJS for Excel export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+  <style>
+    .theme-work { background-color: #3b82f6; }
+    .theme-educational { background-color: #10b981; }
+    .theme-interactive { background-color: #f59e0b; }
+    .theme-longform { background-color: #8b5cf6; }
+    .theme-branded { background-color: #ec4899; }
+    .calendar-day {
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+    .calendar-day:hover {
+      transform: scale(1.05);
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 
+                  0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    }
+    .tooltip {
+      visibility: hidden;
+      width: 220px;
+      background-color: #1f2937;
+      color: #fff;
+      text-align: center;
+      border-radius: 6px;
+      padding: 5px;
+      position: absolute;
+      z-index: 1;
+      bottom: 125%;
+      left: 50%;
+      transform: translateX(-50%);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .calendar-day:hover .tooltip {
+      visibility: visible;
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="bg-gray-100">
+  <div id="vanta-bg" class="fixed inset-0 -z-10"></div>
+
+  <div class="container mx-auto px-4 py-12">
+    <header class="text-center mb-8" data-aos="fade-down">
+      <h1 class="text-4xl md:text-5xl font-bold text-white mb-4">
+        Content Schedule Visualization
+      </h1>
+      <p class="text-xl text-gray-200 max-w-2xl mx-auto">
+        Interactive calendar showcasing our content strategy from September 2025 to March 2026
+      </p>
+    </header>
+
+    <!-- Download Button -->
+    <div class="flex justify-center mb-6">
+      <button onclick="downloadExcel()" 
+        class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-6 rounded-lg shadow-lg">
+        ⬇ Download Schedule to Excel
+      </button>
+    </div>
+
+    <!-- Legend -->
+    <div class="flex justify-center mb-8" data-aos="fade-up">
+      <div class="bg-white bg-opacity-90 rounded-xl shadow-lg p-6">
+        <div class="flex flex-wrap gap-4 justify-center">
+          <div class="flex items-center">
+            <div class="w-4 h-4 rounded-full theme-work mr-2"></div>
+            <span class="text-sm">Work Showcase</span>
+          </div>
+          <div class="flex items-center">
+            <div class="w-4 h-4 rounded-full theme-educational mr-2"></div>
+            <span class="text-sm">Educational Video</span>
+          </div>
+          <div class="flex items-center">
+            <div class="w-4 h-4 rounded-full theme-interactive mr-2"></div>
+            <span class="text-sm">Interactive Post</span>
+          </div>
+          <div class="flex items-center">
+            <div class="w-4 h-4 rounded-full theme-longform mr-2"></div>
+            <span class="text-sm">Long-Form Content</span>
+          </div>
+          <div class="flex items-center">
+            <div class="w-4 h-4 rounded-full theme-branded mr-2"></div>
+            <span class="text-sm">Branded Content</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Calendar -->
+    <div id="calendar" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" data-aos="fade-up"></div>
+  </div>
+
+  <script>
+    const themes = ["theme-work","theme-educational","theme-interactive","theme-longform","theme-branded"];
+    const tooltips = [
+      "Work Showcase<br>Photo/Before-After",
+      "Educational Short Video<br>Explainer/Animation",
+      "Interactive Post<br>Poll/Quiz/Q&A/Guess the Tool",
+      "Long-Form/Carousel<br>Deep Dive, Case Study, History",
+      "Branded/Light Content<br>Holiday, Quote, Safety, Team"
+    ];
+
+    const holidays = {
+      "2025-09-24": "Interactive Post<br>Heritage Day (SA) – Celebrating Engineering Heritage",
+      "2025-10-14": "Educational Short Video<br>World Standards Day – Why ISO Matters",
+      "2025-12-16": "Educational Short Video<br>Day of Reconciliation – Team Unity Post",
+      "2025-12-25": "Long-Form/Carousel<br>Christmas Day – Merry Christmas from I and M Engineering",
+      "2026-01-01": "Long-Form/Carousel<br>New Year’s Day – Kicking Off 2026 with Precision",
+      "2026-02-25": "Interactive Post<br>National Engineering Week – Innovation Highlight",
+      "2026-03-21": "Branded Content<br>Human Rights Day – Safe Work Environments (ISO 45001)"
+    };
+
+    const start = new Date(2025, 8, 22); // Sept 22, 2025
+    const end = new Date(2026, 2, 20);   // Mar 20, 2026
+    let scheduleData = []; // store data for Excel
+
+    function renderCalendar(containerId, start, end) {
+      const container = document.getElementById(containerId);
+      let current = new Date(start.getFullYear(), start.getMonth(), 1);
+
+      while (current <= end) {
+        const year = current.getFullYear();
+        const month = current.getMonth();
+        const monthName = current.toLocaleString('default',{month:'long', year:'numeric'});
+
+        const monthDiv = document.createElement("div");
+        monthDiv.className = "bg-white bg-opacity-90 rounded-xl shadow-lg overflow-hidden";
+        monthDiv.innerHTML = `
+          <div class="bg-gray-800 text-white py-3 px-4">
+            <h2 class="text-xl font-semibold">${monthName}</h2>
+          </div>
+          <div class="p-4 grid grid-cols-7 gap-2">
+            <div class="text-center font-medium text-gray-500 py-1">S</div>
+            <div class="text-center font-medium text-gray-500 py-1">M</div>
+            <div class="text-center font-medium text-gray-500 py-1">T</div>
+            <div class="text-center font-medium text-gray-500 py-1">W</div>
+            <div class="text-center font-medium text-gray-500 py-1">T</div>
+            <div class="text-center font-medium text-gray-500 py-1">F</div>
+            <div class="text-center font-medium text-gray-500 py-1">S</div>
+          </div>
+        `;
+        const grid = monthDiv.querySelector(".grid");
+
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month+1, 0).getDate();
+
+        for (let i=0; i<firstDay; i++) grid.appendChild(document.createElement("div"));
+
+        for (let d=1; d<=daysInMonth; d++) {
+          const date = new Date(year, month, d);
+          if (date < start || date > end) {
+            grid.appendChild(document.createElement("div"));
+            continue;
+          }
+          const weekday = date.getDay();
+          const themeIndex = (weekday-1+7)%5;
+          const dayDiv = document.createElement("div");
+          dayDiv.className = `calendar-day ${themes[themeIndex]} rounded-lg p-2 text-white text-center relative`;
+
+          const dateKey = date.toISOString().split('T')[0];
+          const tooltip = holidays[dateKey] || tooltips[themeIndex];
+
+          dayDiv.innerHTML = `${d}<div class="tooltip">${tooltip}</div>`;
+          grid.appendChild(dayDiv);
+
+          // Save to scheduleData for Excel
+          scheduleData.push({
+            Date: dateKey,
+            Day: date.toLocaleString('default',{weekday:'long'}),
+            Theme: tooltips[themeIndex].split("<br>")[0],
+            Details: tooltip.replace(/<br>/g, " ")
+          });
+        }
+
+        container.appendChild(monthDiv);
+        current.setMonth(current.getMonth()+1);
+      }
+    }
+
+    // Excel download function
+    function downloadExcel() {
+      const ws = XLSX.utils.json_to_sheet(scheduleData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Content Schedule");
+      XLSX.writeFile(wb, "Content_Schedule.xlsx");
+    }
+
+    renderCalendar("calendar", start, end);
+
+    VANTA.NET({
+      el: "#vanta-bg",
+      mouseControls: true,
+      touchControls: true,
+      gyroControls: false,
+      minHeight: 200.00,
+      minWidth: 200.00,
+      scale: 1.00,
+      scaleMobile: 1.00,
+      color: 0x3b82f6,
+      backgroundColor: 0x111827,
+      points: 12.00,
+      maxDistance: 22.00,
+      spacing: 18.00
+    });
+    AOS.init();
+    feather.replace();
+  </script>
+</body>
+</html>
