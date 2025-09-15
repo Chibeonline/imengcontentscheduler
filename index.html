@@ -3,219 +3,168 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Content Schedule Visualization</title>
+  <title>Interactive Content Schedule Planner</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-  <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.net.min.js"></script>
-  <!-- SheetJS for Excel export -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
-
   <style>
+    body { background-color: #111827; color: white; }
+    .calendar-day { transition: all 0.3s ease; cursor: pointer; min-height: 60px; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; border-radius: 0.5rem; }
+    .calendar-day:hover { transform: scale(1.02); box-shadow: 0 10px 15px rgba(0,0,0,0.1); }
+    .date-number { font-weight: bold; margin-bottom: 2px; }
+    .event-indicator { width: 6px; height: 6px; border-radius: 50%; margin-top: 2px; }
+    .posted-check { position: absolute; top: 2px; right: 4px; font-size: 0.8rem; font-weight: bold; color: #10b981; text-shadow: 0 1px 1px rgba(0,0,0,0.2); }
+    .tooltip { display: none; position: absolute; background-color: #1f2937; color: #fff; padding: 5px; border-radius: 0.375rem; font-size: 0.75rem; text-align: center; z-index: 10; bottom: 125%; left: 50%; transform: translateX(-50%); }
+    .calendar-day:hover .tooltip { display: block; }
+    .new-event { animation: pulse 1s ease-in-out; }
+    @keyframes pulse { 0%,100%{opacity:1;}50%{opacity:0.7;} }
     .theme-work { background-color: #3b82f6; }
     .theme-educational { background-color: #10b981; }
     .theme-interactive { background-color: #f59e0b; }
     .theme-longform { background-color: #8b5cf6; }
     .theme-branded { background-color: #ec4899; }
-    .calendar-day {
-      transition: all 0.3s ease;
-      cursor: pointer;
-    }
-    .calendar-day:hover {
-      transform: scale(1.05);
-      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 
-                  0 4px 6px -2px rgba(0, 0, 0, 0.05);
-    }
-    .tooltip {
-      visibility: hidden;
-      width: 220px;
-      background-color: #1f2937;
-      color: #fff;
-      text-align: center;
-      border-radius: 6px;
-      padding: 5px;
-      position: absolute;
-      z-index: 1;
-      bottom: 125%;
-      left: 50%;
-      transform: translateX(-50%);
-      opacity: 0;
-      transition: opacity 0.3s;
-    }
-    .calendar-day:hover .tooltip {
-      visibility: visible;
-      opacity: 1;
-    }
+    .theme-custom { background-color: #6b7280; }
+    .calendar-day.weekend { background-color: #f3f4f6; color: #6b7280; cursor: default; }
   </style>
 </head>
-<body class="bg-gray-100">
+<body>
   <div id="vanta-bg" class="fixed inset-0 -z-10"></div>
-
   <div class="container mx-auto px-4 py-12">
-    <header class="text-center mb-8" data-aos="fade-down">
-      <h1 class="text-4xl md:text-5xl font-bold text-white mb-4">
-        Content Schedule Visualization
-      </h1>
-      <p class="text-xl text-gray-200 max-w-2xl mx-auto">
-        Interactive calendar showcasing our content strategy from September 2025 to March 2026
-      </p>
+    <header class="text-center mb-8">
+      <h1 class="text-4xl md:text-5xl font-bold mb-2">Interactive Content Schedule Planner</h1>
+      <p class="text-lg md:text-xl max-w-2xl mx-auto text-gray-200">Plan and manage your content strategy from September 2025 to March 2026</p>
     </header>
 
-    <!-- Download Button -->
-    <div class="flex justify-center mb-6">
-      <button onclick="downloadExcel()" 
-        class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-6 rounded-lg shadow-lg">
-        ⬇ Download Schedule to Excel
+    <!-- Action Buttons -->
+    <div class="flex justify-center gap-4 mb-6">
+      <button onclick="downloadExcel()" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-6 rounded-lg shadow-lg flex items-center">
+        <i data-feather="download" class="mr-2"></i> Export to Excel
+      </button>
+      <button onclick="resetToDefault()" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-6 rounded-lg shadow-lg flex items-center">
+        <i data-feather="refresh-cw" class="mr-2"></i> Reset Default
       </button>
     </div>
 
     <!-- Legend -->
-    <div class="flex justify-center mb-8" data-aos="fade-up">
-      <div class="bg-white bg-opacity-90 rounded-xl shadow-lg p-6">
+    <div class="flex justify-center mb-8">
+      <div class="bg-white bg-opacity-90 rounded-xl shadow-lg p-6 text-black">
         <div class="flex flex-wrap gap-4 justify-center">
-          <div class="flex items-center">
-            <div class="w-4 h-4 rounded-full theme-work mr-2"></div>
-            <span class="text-sm">Work Showcase</span>
-          </div>
-          <div class="flex items-center">
-            <div class="w-4 h-4 rounded-full theme-educational mr-2"></div>
-            <span class="text-sm">Educational Video</span>
-          </div>
-          <div class="flex items-center">
-            <div class="w-4 h-4 rounded-full theme-interactive mr-2"></div>
-            <span class="text-sm">Interactive Post</span>
-          </div>
-          <div class="flex items-center">
-            <div class="w-4 h-4 rounded-full theme-longform mr-2"></div>
-            <span class="text-sm">Long-Form Content</span>
-          </div>
-          <div class="flex items-center">
-            <div class="w-4 h-4 rounded-full theme-branded mr-2"></div>
-            <span class="text-sm">Branded Content</span>
-          </div>
+          <div class="flex items-center"><div class="w-4 h-4 rounded-full theme-work mr-2"></div><span class="text-sm">Work Showcase</span></div>
+          <div class="flex items-center"><div class="w-4 h-4 rounded-full theme-educational mr-2"></div><span class="text-sm">Educational Video</span></div>
+          <div class="flex items-center"><div class="w-4 h-4 rounded-full theme-interactive mr-2"></div><span class="text-sm">Interactive Post</span></div>
+          <div class="flex items-center"><div class="w-4 h-4 rounded-full theme-longform mr-2"></div><span class="text-sm">Long-Form Content</span></div>
+          <div class="flex items-center"><div class="w-4 h-4 rounded-full theme-branded mr-2"></div><span class="text-sm">Branded Content</span></div>
+          <div class="flex items-center"><div class="w-4 h-4 rounded-full theme-custom mr-2"></div><span class="text-sm">Custom Event</span></div>
         </div>
       </div>
     </div>
 
     <!-- Calendar -->
-    <div id="calendar" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" data-aos="fade-up"></div>
+    <div id="calendar" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
   </div>
 
   <script>
-    const themes = ["theme-work","theme-educational","theme-interactive","theme-longform","theme-branded"];
-    const tooltips = [
-      "Work Showcase<br>Photo/Before-After",
-      "Educational Short Video<br>Explainer/Animation",
-      "Interactive Post<br>Poll/Quiz/Q&A/Guess the Tool",
-      "Long-Form/Carousel<br>Deep Dive, Case Study, History",
-      "Branded/Light Content<br>Holiday, Quote, Safety, Team"
-    ];
+    let themes = ["theme-work","theme-educational","theme-interactive","theme-longform","theme-branded"];
+    let themeNames = ["Work Showcase","Educational Video","Interactive Post","Long-Form Content","Branded Content"];
+    let tooltips = ["Photo/Before-After","Explainer/Animation","Poll/Quiz/Q&A/Guess the Tool","Deep Dive, Case Study, History","Holiday, Quote, Safety, Team"];
 
     const holidays = {
-      "2025-09-24": "Interactive Post<br>Heritage Day (SA) – Celebrating Engineering Heritage",
-      "2025-10-14": "Educational Short Video<br>World Standards Day – Why ISO Matters",
-      "2025-12-16": "Educational Short Video<br>Day of Reconciliation – Team Unity Post",
-      "2025-12-25": "Long-Form/Carousel<br>Christmas Day – Merry Christmas from I and M Engineering",
-      "2026-01-01": "Long-Form/Carousel<br>New Year’s Day – Kicking Off 2026 with Precision",
-      "2026-02-25": "Interactive Post<br>National Engineering Week – Innovation Highlight",
-      "2026-03-21": "Branded Content<br>Human Rights Day – Safe Work Environments (ISO 45001)"
+      "2025-09-24": { theme: "theme-interactive", details: "Heritage Day – Engineering Heritage" },
+      "2025-10-14": { theme: "theme-educational", details: "World Standards Day – Why ISO Matters" },
+      "2025-12-16": { theme: "theme-educational", details: "Day of Reconciliation – Team Unity" },
+      "2025-12-25": { theme: "theme-longform", details: "Christmas Day – Merry Christmas" },
+      "2026-01-01": { theme: "theme-longform", details: "New Year’s Day – Kicking Off 2026" },
+      "2026-02-25": { theme: "theme-interactive", details: "National Engineering Week – Innovation Highlight" },
+      "2026-03-21": { theme: "theme-branded", details: "Human Rights Day – Safe Work Environments" }
     };
 
-    const start = new Date(2025, 8, 22); // Sept 22, 2025
-    const end = new Date(2026, 2, 20);   // Mar 20, 2026
-    let scheduleData = []; // store data for Excel
+    const start = new Date(2025,8,22);
+    const end = new Date(2026,2,20);
+    let scheduleData = [];
 
-    function renderCalendar(containerId, start, end) {
-      const container = document.getElementById(containerId);
-      let current = new Date(start.getFullYear(), start.getMonth(), 1);
+    function getDefaultThemeIndex(weekday){ return (weekday-1+7)%5; }
 
-      while (current <= end) {
-        const year = current.getFullYear();
-        const month = current.getMonth();
-        const monthName = current.toLocaleString('default',{month:'long', year:'numeric'});
-
-        const monthDiv = document.createElement("div");
-        monthDiv.className = "bg-white bg-opacity-90 rounded-xl shadow-lg overflow-hidden";
-        monthDiv.innerHTML = `
-          <div class="bg-gray-800 text-white py-3 px-4">
-            <h2 class="text-xl font-semibold">${monthName}</h2>
-          </div>
-          <div class="p-4 grid grid-cols-7 gap-2">
-            <div class="text-center font-medium text-gray-500 py-1">S</div>
-            <div class="text-center font-medium text-gray-500 py-1">M</div>
-            <div class="text-center font-medium text-gray-500 py-1">T</div>
-            <div class="text-center font-medium text-gray-500 py-1">W</div>
-            <div class="text-center font-medium text-gray-500 py-1">T</div>
-            <div class="text-center font-medium text-gray-500 py-1">F</div>
-            <div class="text-center font-medium text-gray-500 py-1">S</div>
-          </div>
-        `;
+    function renderCalendar(containerId,start,end){
+      const container = document.getElementById(containerId); container.innerHTML='';
+      let current = new Date(start.getFullYear(),start.getMonth(),1);
+      while(current<=end){
+        const year=current.getFullYear(), month=current.getMonth();
+        const monthName=current.toLocaleString('default',{month:'long',year:'numeric'});
+        const monthDiv=document.createElement("div");
+        monthDiv.className="bg-white bg-opacity-90 rounded-xl shadow-lg overflow-hidden text-black";
+        monthDiv.innerHTML=`<div class="bg-gray-800 text-white py-3 px-4"><h2 class="text-xl font-semibold">${monthName}</h2></div><div class="p-4 grid grid-cols-7 gap-2"><div class="text-center font-medium text-gray-500 py-1">S</div><div class="text-center font-medium text-gray-500 py-1">M</div><div class="text-center font-medium text-gray-500 py-1">T</div><div class="text-center font-medium text-gray-500 py-1">W</div><div class="text-center font-medium text-gray-500 py-1">T</div><div class="text-center font-medium text-gray-500 py-1">F</div><div class="text-center font-medium text-gray-500 py-1">S</div></div>`;
         const grid = monthDiv.querySelector(".grid");
-
-        const firstDay = new Date(year, month, 1).getDay();
-        const daysInMonth = new Date(year, month+1, 0).getDate();
-
-        for (let i=0; i<firstDay; i++) grid.appendChild(document.createElement("div"));
-
-        for (let d=1; d<=daysInMonth; d++) {
-          const date = new Date(year, month, d);
-          if (date < start || date > end) {
-            grid.appendChild(document.createElement("div"));
-            continue;
+        const firstDay=new Date(year,month,1).getDay();
+        const daysInMonth=new Date(year,month+1,0).getDate();
+        for(let i=0;i<firstDay;i++){grid.appendChild(document.createElement("div"));}
+        for(let d=1;d<=daysInMonth;d++){
+          const date=new Date(year,month,d); if(date<start||date>end){grid.appendChild(document.createElement("div")); continue;}
+          const weekday=date.getDay(); const dateKey=date.toISOString().split('T')[0];
+          let dayData=scheduleData.find(item=>item.Date===dateKey);
+          if(!dayData){
+            if(holidays[dateKey]){
+              dayData={Date:dateKey,Day:date.toLocaleString('default',{weekday:'long'}),ThemeClass:holidays[dateKey].theme,Theme:themeNames[themes.indexOf(holidays[dateKey].theme)],Details:holidays[dateKey].details,IsCustom:false,IsHoliday:true};
+            }else{
+              const defaultThemeIndex=getDefaultThemeIndex(weekday);
+              dayData={Date:dateKey,Day:date.toLocaleString('default',{weekday:'long'}),ThemeClass:themes[defaultThemeIndex],Theme:themeNames[defaultThemeIndex],Details:tooltips[defaultThemeIndex],IsCustom:false,IsHoliday:false};
+            }
+            scheduleData.push(dayData);
           }
-          const weekday = date.getDay();
-          const themeIndex = (weekday-1+7)%5;
-          const dayDiv = document.createElement("div");
-          dayDiv.className = `calendar-day ${themes[themeIndex]} rounded-lg p-2 text-white text-center relative`;
 
-          const dateKey = date.toISOString().split('T')[0];
-          const tooltip = holidays[dateKey] || tooltips[themeIndex];
-
-          dayDiv.innerHTML = `${d}<div class="tooltip">${tooltip}</div>`;
+          const dayDiv=document.createElement("div");
+          const isWeekend = weekday===0||weekday===6;
+          if(isWeekend){
+            dayDiv.className="calendar-day weekend";
+            dayDiv.innerHTML=`<div class="date-number">${d}</div>`;
+          }else{
+            dayDiv.className=`calendar-day ${dayData.ThemeClass} text-white relative p-2 cursor-pointer`;
+            dayDiv.innerHTML=`<div class="date-number">${d}</div><div class="posted-check">✔</div><div class="tooltip">${dayData.Theme}<br>${dayData.Details}</div>`;
+            dayDiv.addEventListener('click',()=>{openEditModal(dayData);});
+          }
           grid.appendChild(dayDiv);
-
-          // Save to scheduleData for Excel
-          scheduleData.push({
-            Date: dateKey,
-            Day: date.toLocaleString('default',{weekday:'long'}),
-            Theme: tooltips[themeIndex].split("<br>")[0],
-            Details: tooltip.replace(/<br>/g, " ")
-          });
         }
-
         container.appendChild(monthDiv);
         current.setMonth(current.getMonth()+1);
       }
+      feather.replace();
     }
 
-    // Excel download function
-    function downloadExcel() {
-      const ws = XLSX.utils.json_to_sheet(scheduleData);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Content Schedule");
-      XLSX.writeFile(wb, "Content_Schedule.xlsx");
+    function openEditModal(dayData){
+      Swal.fire({
+        title:'Edit Content for '+dayData.Date,
+        html:`<select id="swal-theme" class="swal2-input w-full mb-2">
+          <option value="theme-work">Work Showcase</option>
+          <option value="theme-educational">Educational Video</option>
+          <option value="theme-interactive">Interactive Post</option>
+          <option value="theme-longform">Long-Form Content</option>
+          <option value="theme-branded">Branded Content</option>
+        </select>
+        <textarea id="swal-details" class="swal2-textarea w-full" placeholder="Enter details...">${dayData.Details}</textarea>`,
+        showCancelButton:true,
+        confirmButtonText:'Save',
+        didOpen:()=>{document.getElementById('swal-theme').value=dayData.ThemeClass;}
+      }).then(result=>{
+        if(result.isConfirmed){
+          const themeSelect=document.getElementById('swal-theme');
+          const detailsTextarea=document.getElementById('swal-details');
+          dayData.ThemeClass=themeSelect.value;
+          dayData.Theme=themeNames[themes.indexOf(themeSelect.value)];
+          dayData.Details=detailsTextarea.value;
+          dayData.IsCustom=true;
+          renderCalendar("calendar",start,end);
+        }
+      });
     }
 
-    renderCalendar("calendar", start, end);
+    function downloadExcel(){const ws=XLSX.utils.json_to_sheet(scheduleData);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Content Schedule");XLSX.writeFile(wb,"Content_Schedule.xlsx");}
+    function resetToDefault(){Swal.fire({title:'Are you sure?',text:"This will erase all custom events and reset schedule.",icon:'warning',showCancelButton:true,confirmButtonText:'Yes, reset it!'}).then(result=>{if(result.isConfirmed){scheduleData=[];renderCalendar("calendar",start,end);Swal.fire('Reset!','Schedule reset to default.','success');}});}
 
-    VANTA.NET({
-      el: "#vanta-bg",
-      mouseControls: true,
-      touchControls: true,
-      gyroControls: false,
-      minHeight: 200.00,
-      minWidth: 200.00,
-      scale: 1.00,
-      scaleMobile: 1.00,
-      color: 0x3b82f6,
-      backgroundColor: 0x111827,
-      points: 12.00,
-      maxDistance: 22.00,
-      spacing: 18.00
+    document.addEventListener('DOMContentLoaded',()=>{
+      renderCalendar("calendar",start,end);
+      VANTA.NET({el:"#vanta-bg",mouseControls:true,touchControls:true,gyroControls:false,scale:1,scaleMobile:1,color:0x3b82f6,backgroundColor:0x111827,points:12,maxDistance:22,spacing:18});
     });
-    AOS.init();
-    feather.replace();
   </script>
 </body>
 </html>
